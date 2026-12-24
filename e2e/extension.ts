@@ -14,7 +14,7 @@ export interface PanelState {
   visible: boolean;
   preview: { text: string; title: string; url: string } | null;
   alerts: string[];
-  savedHeading: string;
+  savedCount: string;
   saved: string[];
 }
 
@@ -22,28 +22,36 @@ export interface PanelState {
 function readPanel(): PanelState {
   const [current, saved] = document.querySelectorAll('section');
   const card = current?.querySelector('article');
-  const [title, url] = card?.querySelectorAll('dd') ?? [];
+  const [title, url] = card?.querySelectorAll('dl.source dd') ?? [];
   return {
     visible: document.visibilityState === 'visible',
     preview: card
       ? { text: card.querySelector('blockquote')!.textContent, title: title!.textContent, url: url!.textContent }
       : null,
     alerts: Array.from(document.querySelectorAll('[role="alert"]'), (alert) => alert.textContent),
-    savedHeading: saved?.querySelector('h2')?.textContent ?? '',
+    savedCount: saved?.querySelector('h2 + p')?.textContent ?? '',
     saved: Array.from(saved?.querySelectorAll('blockquote') ?? [], (quote) => quote.textContent),
   };
 }
 
-/** Runs in the side panel. Finds the middle of a button on the card showing this text. */
-function findButton(cardText: string, name: string): { x: number; y: number } | null {
-  const card = Array.from(document.querySelectorAll('article')).find(
-    (article) => article.querySelector('blockquote')?.textContent === cardText,
+/** Where to click: on the card showing this quote, or in the open dialog. */
+type Place = { card: string } | 'dialog';
+
+/** Runs in the side panel. Finds the middle of the control whose text starts with `name`. */
+function findControl(place: Place, name: string): { x: number; y: number } | null {
+  const root =
+    place === 'dialog'
+      ? document.querySelector('dialog[open]')
+      : Array.from(document.querySelectorAll('article')).find(
+          (article) => article.querySelector('blockquote')?.textContent === place.card,
+        );
+  const control = Array.from(root?.querySelectorAll('button, summary, label') ?? []).find(
+    (item) => item.textContent.startsWith(name) && !item.matches(':disabled, :disabled *'),
   );
-  const button = Array.from(card?.querySelectorAll('button') ?? []).find((item) => item.textContent === name);
-  if (!button || button.disabled) return null;
-  button.scrollIntoView({ block: 'center' });
-  const box = button.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (!control) return null;
+  control.scrollIntoView({ block: 'center' });
+  const box = control.getBoundingClientRect();
+  return box.width === 0 ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 /**
@@ -97,12 +105,23 @@ export class SidePanel {
     return this.evaluate(readPanel);
   }
 
-  /** Presses a button on the card showing `cardText`, using real mouse input. */
-  async click(name: 'Save' | 'Discard' | 'Delete', cardText: string): Promise<void> {
-    await expect.poll(() => this.evaluate(findButton, cardText, name), `${name} button`).not.toBeNull();
-    const point = (await this.evaluate(findButton, cardText, name))!;
+  /** Presses a control using real mouse input. */
+  async click(name: string, place: Place): Promise<void> {
+    await expect.poll(() => this.evaluate(findControl, place, name), name).not.toBeNull();
+    const point = (await this.evaluate(findControl, place, name))!;
     await this.send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...point });
     await this.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...point });
+  }
+
+  /** Types into the focused field. */
+  async type(text: string): Promise<void> {
+    await this.send('Input.insertText', { text });
+  }
+
+  async screenshot(scheme: 'light' | 'dark'): Promise<Buffer> {
+    await this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+    const { data } = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    return Buffer.from(data, 'base64');
   }
 }
 
@@ -132,6 +151,16 @@ export class Extension {
     const page = await this.context.newPage();
     await page.goto(url);
     return page;
+  }
+
+  /** One of the extension's own pages, in a normal tab. */
+  openOwnPage(path: string): Promise<Page> {
+    return this.open(`chrome-extension://${this.id}/${path}`);
+  }
+
+  /** Puts records in place before a test. It does not go through the extension. */
+  async seed(store: object): Promise<void> {
+    await this.worker.evaluate((applyproof) => chrome.storage.local.set({ applyproof }), store);
   }
 
   async tabId(page: Page): Promise<number> {

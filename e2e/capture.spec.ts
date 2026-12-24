@@ -64,7 +64,7 @@ test('previews the exact selection, and a new capture replaces it', async ({ ext
   await expect.poll(previewText(panel)).toBe(REFERENCES);
   expect(await extension.stored('local')).toEqual({});
 
-  await panel.click('Save', REFERENCES);
+  await panel.click('Save', { card: REFERENCES });
   await expect.poll(savedTexts(panel)).toEqual([REFERENCES]);
 });
 
@@ -82,7 +82,7 @@ test('keeps previews separate per tab', async ({ extension }) => {
 
   const secondPanel = await capture(extension, second, '#references');
   await expect.poll(previewText(secondPanel)).toBe(REFERENCES);
-  await secondPanel.click('Discard', REFERENCES);
+  await secondPanel.click('Discard', { card: REFERENCES });
   await expect.poll(previewText(secondPanel)).toBeNull();
 
   await first.bringToFront();
@@ -93,22 +93,26 @@ test('keeps previews separate per tab', async ({ extension }) => {
 test('saves, discards and deletes', async ({ extension }) => {
   const page = await extension.open(url);
   const panel = await capture(extension, page, '#deadline');
-  await panel.click('Discard', DEADLINE);
+  await panel.click('Discard', { card: DEADLINE });
   await expect.poll(previewText(panel)).toBeNull();
   expect(await extension.stored('local')).toEqual({});
 
   await capture(extension, page, '#deadline');
-  await panel.click('Save', DEADLINE);
+  await panel.click('Save', { card: DEADLINE });
   await expect.poll(savedTexts(panel)).toEqual([DEADLINE]);
-  expect(await previewText(panel)()).toBeNull();
+  await expect.poll(previewText(panel)).toBeNull();
 
   await capture(extension, page, '#references');
-  await panel.click('Save', REFERENCES);
+  await panel.click('Save', { card: REFERENCES });
   await expect.poll(savedTexts(panel)).toEqual([REFERENCES, DEADLINE]);
 
-  await panel.click('Delete', DEADLINE);
+  await panel.click('Delete', { card: DEADLINE });
+  await panel.click('Cancel', 'dialog');
+  expect(await savedTexts(panel)()).toEqual([REFERENCES, DEADLINE]);
+  await panel.click('Delete', { card: DEADLINE });
+  await panel.click('Delete capture', 'dialog');
   await expect.poll(savedTexts(panel)).toEqual([REFERENCES]);
-  expect((await panel.state()).savedHeading).toBe('Saved evidence (1)');
+  expect((await panel.state()).savedCount).toBe('1 saved');
 });
 
 test.describe('form fields and editable areas', () => {
@@ -176,7 +180,7 @@ test('keeps saved records after a browser restart, but not unsaved previews', as
   try {
     const page = await before.open(url);
     const panel = await capture(before, page, '#deadline');
-    await panel.click('Save', DEADLINE);
+    await panel.click('Save', { card: DEADLINE });
     await expect.poll(savedTexts(panel)).toEqual([DEADLINE]);
     await capture(before, page, '#references');
     await expect.poll(previewText(panel)).toBe(REFERENCES);
