@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { createController } from '@/lib/controller';
 import { createDraftStore } from '@/lib/drafts';
 import { readPageSelection } from '@/lib/page-selection';
+import { openTabPanel } from '@/lib/panel';
 import { createRepository } from '@/lib/repository';
 
 export default defineBackground(() => {
@@ -11,12 +12,7 @@ export default defineBackground(() => {
     repository: createRepository(browser.storage.local),
     newId: () => crypto.randomUUID(),
     now: () => new Date(),
-    openPanel(tabId) {
-      // A tab-specific panel, so one tab's preview is never shown on another.
-      // Neither call is awaited first: open() needs the click's user gesture.
-      void browser.sidePanel.setOptions({ tabId, path: `sidepanel.html?tabId=${tabId}`, enabled: true });
-      return browser.sidePanel.open({ tabId });
-    },
+    openPanel: (tabId) => openTabPanel(browser.sidePanel, tabId),
     async readSelection(tabId) {
       const [injection] = await browser.scripting.executeScript({ target: { tabId }, func: readPageSelection });
       return injection?.result;

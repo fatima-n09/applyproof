@@ -16,7 +16,10 @@ export function createController(deps: ControllerDeps) {
   return {
     async handleActionClick(tabId: number): Promise<void> {
       // Must be called before any await, while the user gesture is still valid.
-      const opened = deps.openPanel(tabId);
+      // The rejection handler is attached now; the capture continues if the panel fails.
+      const opened = deps.openPanel(tabId).catch(() => {
+        console.warn('ApplyProof could not open the side panel.');
+      });
       let draft: Draft;
       try {
         await deps.drafts.clear(tabId);
