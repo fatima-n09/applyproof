@@ -2,7 +2,7 @@
 
 **Turn scattered admissions requirements into a source-linked application checklist.**
 
-> **Early development.** You can capture, preview, save, view and delete evidence. Opportunities and requirement statuses are planned.
+> **Early development.** You can capture evidence and organize it by opportunity. Requirement statuses are planned.
 
 ## Why
 
@@ -19,7 +19,8 @@ ApplyProof is being built to keep each requirement next to the official text you
 | Preview and confirm before saving | Completed |
 | Keep page title, source URL and timestamp | Completed |
 | Save evidence locally | Completed |
-| Group evidence by opportunity | Planned |
+| Group evidence by opportunity | Completed |
+| Search, filter and open sources in a full-page workspace | Completed |
 | Set requirement status yourself | Planned |
 | View and delete records | Completed |
 
@@ -27,7 +28,7 @@ ApplyProof is being built to keep each requirement next to the official text you
 
 1. **Capture:** select text on an admissions page and click the ApplyProof toolbar icon.
 2. **Confirm:** check the preview in the side panel, then save or discard it.
-3. **Organize:** group the evidence under a scholarship or program.
+3. **Organize:** open the workspace and file the evidence under one or more universities or scholarships.
 4. **Check requirements:** mark each one Met, Missing, Conditional or Unverified. It starts as Unverified.
 
 ## Quick start
@@ -61,14 +62,18 @@ Keep in mind:
 
 - **Saved evidence is not a guarantee of eligibility.** The institution decides.
 - Pages change, and a saved capture does not update.
-- ApplyProof cannot confirm that a page is official.
+- ApplyProof cannot confirm that a page is official, including links you add yourself.
+- **Saved addresses can be private.** The whole source address is kept, including anything after `?` or `#`, because many pages need it to open. On a signed-in site, that part can contain a token or personal details. ApplyProof warns about parameter names it recognizes, but it cannot recognize them all. Check the address before you save it, share your screen or report a problem.
+- Addresses that contain a user name or password are not captured. If an older record has one, it is kept unchanged, with the sign-in details hidden and the link turned off.
+- Deleting an opportunity never deletes evidence. Deleting evidence is permanent.
 - Local records are not encrypted and are lost if you remove the extension.
 
 ## Roadmap
 
-1. Capture, validation and preview
-2. Local storage, viewing and deletion
-3. Opportunities and requirement statuses
+1. Evidence capture, preview and local storage (done)
+2. Opportunities, search and the workspace (done)
+
+Planned separately: requirement statuses, page analysis that you start yourself, and integrations.
 
 ## Contributing
 
