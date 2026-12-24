@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDITABLE_MESSAGE, toDraft, UNREADABLE_MESSAGE } from '../lib/capture';
+import { CREDENTIALS_MESSAGE, EDITABLE_MESSAGE, toDraft, UNREADABLE_MESSAGE } from '../lib/capture';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const now = new Date('2026-12-24T10:00:00.000Z');
@@ -42,6 +42,11 @@ describe('toDraft', () => {
   it('refuses editable selections and unexpected results', () => {
     expect(toDraft({ kind: 'editable' }, id, now)).toEqual({ kind: 'error', message: EDITABLE_MESSAGE });
     expect(toDraft(undefined, id, now)).toEqual({ kind: 'error', message: UNREADABLE_MESSAGE });
+  });
+
+  it('refuses an address with sign-in details instead of changing it', () => {
+    const url = 'https://ana:hunter2@example.edu/awards';
+    expect(toDraft(page({ url }), id, now)).toEqual({ kind: 'error', message: CREDENTIALS_MESSAGE });
   });
 
   it('names an untitled page', () => {
