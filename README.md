@@ -2,7 +2,7 @@
 
 **Turn scattered admissions requirements into a source-linked application checklist.**
 
-> **Early development.** The repository currently holds only an extension scaffold. The ApplyProof features below are planned.
+> **Early development.** You can capture, preview, save, view and delete evidence. Opportunities and requirement statuses are planned.
 
 ## Why
 
@@ -15,13 +15,13 @@ ApplyProof is being built to keep each requirement next to the official text you
 | Feature | Status |
 | --- | --- |
 | Extension scaffold that builds for Chrome | Completed |
-| Capture selected plain text from an HTTPS page | Planned |
-| Preview and confirm before saving | Planned |
-| Keep page title, source URL and timestamp | Planned |
-| Save evidence locally | Planned |
+| Capture selected plain text from an HTTPS page | Completed |
+| Preview and confirm before saving | Completed |
+| Keep page title, source URL and timestamp | Completed |
+| Save evidence locally | Completed |
 | Group evidence by opportunity | Planned |
 | Set requirement status yourself | Planned |
-| View and delete records | Planned |
+| View and delete records | Completed |
 
 ## Planned workflow
 
@@ -32,9 +32,9 @@ ApplyProof is being built to keep each requirement next to the official text you
 
 ## Quick start
 
-This builds the scaffold, which shows a template counter popup. It does not capture anything yet.
+This builds the current development version. It has no releases yet.
 
-You need Node.js 22 or later, npm and Chrome.
+You need Node.js 22.13 or later (22.x), 24.x, or 26 or later, plus npm and Chrome.
 
 ```bash
 git clone https://github.com/fatima-n09/applyproof.git
@@ -72,7 +72,7 @@ Keep in mind:
 
 ## Contributing
 
-Open an [issue](https://github.com/fatima-n09/applyproof/issues) first. Then fork, make one focused change on a branch, run `npm run compile` and `npm run build`, and open a pull request. Never include real applicant data.
+Open an [issue](https://github.com/fatima-n09/applyproof/issues) first. Then fork, make one focused change on a branch, run `npm run compile`, `npm run lint`, `npm test` and `npm run test:e2e`, and open a pull request. The last one builds the extension and tests it in Playwright's own Chromium; run `npx playwright install chromium` once first. Never include real applicant data.
 
 Report security problems as described in [SECURITY.md](SECURITY.md).
 
