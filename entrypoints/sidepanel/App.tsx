@@ -28,8 +28,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onChanged = (changes: Record<string, unknown>) => {
-      if (STORAGE_KEY in changes || (tabId !== null && draftKey(tabId) in changes)) void load();
+    const onChanged = (changes: Record<string, { newValue?: unknown }>) => {
+      const draftChange = tabId === null ? undefined : changes[draftKey(tabId)];
+      // A fresh capture makes any earlier error out of date.
+      if (draftChange?.newValue !== undefined) setError('');
+      if (STORAGE_KEY in changes || draftChange) void load();
     };
     browser.storage.onChanged.addListener(onChanged);
     void load();

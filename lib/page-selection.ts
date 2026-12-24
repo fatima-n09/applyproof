@@ -5,16 +5,15 @@ import type { PageSelection } from './schema';
  * not reference anything outside its own body.
  */
 export function readPageSelection(): PageSelection {
-  const nonTextInputs = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'];
+  const nonTextInputs = ['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'];
   const editableSelector = 'input, textarea, select, [contenteditable]:not([contenteditable="false" i])';
 
   let focused: Element | null = document.activeElement;
   while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
 
-  const isTextEntry =
-    focused !== null &&
-    focused.matches(editableSelector) &&
-    !(focused instanceof HTMLInputElement && nonTextInputs.includes(focused.type));
+  const isEditable = (element: Element): boolean =>
+    element.matches(editableSelector) && !(element instanceof HTMLInputElement && nonTextInputs.includes(element.type));
+  const isTextEntry = focused !== null && isEditable(focused);
   const inEditableRegion = (node: Node | null): boolean => {
     const element = node instanceof Element ? node : node?.parentElement;
     return Boolean(element?.closest(editableSelector));
@@ -27,9 +26,9 @@ export function readPageSelection(): PageSelection {
     touchesEditable ||= inEditableRegion(selection.anchorNode) || inEditableRegion(selection.focusNode);
     for (let i = 0; i < selection.rangeCount; i += 1) {
       const range = selection.getRangeAt(i);
-      // A selection can span a whole editable block that sits between its endpoints.
-      touchesEditable ||= Array.from(document.querySelectorAll('[contenteditable]:not([contenteditable="false" i])')).some(
-        (element) => range.intersectsNode(element),
+      // A selection can span a whole field or editable block that sits between its endpoints.
+      touchesEditable ||= Array.from(document.querySelectorAll(editableSelector)).some(
+        (element) => isEditable(element) && range.intersectsNode(element),
       );
     }
   }

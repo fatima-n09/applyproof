@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { createController } from '../lib/controller';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createController, NOT_STORED_MESSAGE } from '../lib/controller';
 import { createDraftStore } from '../lib/drafts';
 import { createRepository, STORAGE_KEY } from '../lib/repository';
 import type { KeyValueArea } from '../lib/storage';
@@ -9,6 +9,7 @@ function memoryArea() {
   const area = {
     data,
     failWrites: false,
+    failRemoves: false,
     async get(key: string) {
       return data.has(key) ? { [key]: structuredClone(data.get(key)) } : {};
     },
@@ -17,6 +18,7 @@ function memoryArea() {
       for (const [key, value] of Object.entries(items)) data.set(key, structuredClone(value));
     },
     async remove(key: string) {
+      if (area.failRemoves) throw new Error('unavailable');
       data.delete(key);
     },
   } satisfies KeyValueArea & Record<string, unknown>;
@@ -53,6 +55,8 @@ function setup() {
   }
   return { controller, drafts, repository, capture };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
   local = memoryArea();
@@ -135,5 +139,88 @@ describe('controller', () => {
   it('rejects unknown messages', async () => {
     const { controller } = setup();
     expect((await controller.handleMessage({ type: 'wipe' })).ok).toBe(false);
+  });
+});
+
+describe('newer previews', () => {
+  it('survive a save of an older preview that is still writing', async () => {
+    const { controller, capture, repository, drafts } = setup();
+    const old = await capture(1);
+    const add = repository.add;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(repository, 'add').mockImplementation(async (evidence) => {
+      await gate;
+      await add(evidence);
+    });
+    const saving = controller.handleMessage({ type: 'save', tabId: 1, evidenceId: old.id });
+    const newer = await capture(1);
+    release();
+    expect(await saving).toEqual({ ok: true });
+    expect(await repository.list()).toEqual([old]);
+    expect(await drafts.get(1)).toEqual({ kind: 'preview', evidence: newer });
+  });
+
+  it.each(['save', 'discard'] as const)('survive a %s that overlaps the newer write', async (type) => {
+    const { controller, capture, drafts } = setup();
+    const old = await capture(1);
+    const newer = { ...old, id: '00000000-0000-4000-8000-000000000099' };
+    const request = controller.handleMessage({ type, tabId: 1, evidenceId: old.id });
+    const writing = drafts.set(1, { kind: 'preview', evidence: newer });
+    await Promise.all([request, writing]);
+    expect(await drafts.get(1)).toEqual({ kind: 'preview', evidence: newer });
+  });
+});
+
+describe('session storage failures', () => {
+  const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  it('does not reject when the preview cannot be stored', async () => {
+    const warn = quiet();
+    session.failWrites = true;
+    const { controller, drafts } = setup();
+    await expect(controller.handleActionClick(1)).resolves.toBeUndefined();
+    expect(await drafts.get(1)).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a message when only the preview write fails', async () => {
+    quiet();
+    const { controller, drafts } = setup();
+    vi.spyOn(session, 'set').mockRejectedValueOnce(new Error('quota'));
+    await controller.handleActionClick(1);
+    expect(await drafts.get(1)).toEqual({ kind: 'error', message: NOT_STORED_MESSAGE });
+  });
+
+  it('still captures when the old preview cannot be cleared', async () => {
+    quiet();
+    session.failRemoves = true;
+    const { capture } = setup();
+    await expect(capture(1)).resolves.toMatchObject({ text: 'Requirement 1' });
+  });
+
+  it('reports a saved record as saved when its preview cannot be cleared', async () => {
+    quiet();
+    const { controller, capture, repository } = setup();
+    const evidence = await capture(1);
+    session.failRemoves = true;
+    expect(await controller.handleMessage({ type: 'save', tabId: 1, evidenceId: evidence.id })).toEqual({ ok: true });
+    expect(await repository.list()).toEqual([evidence]);
+  });
+
+  it('does not reject when tab-close cleanup fails', async () => {
+    const warn = quiet();
+    const { controller, capture } = setup();
+    await capture(1);
+    session.failRemoves = true;
+    await expect(controller.handleTabRemoved(1)).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('removes the preview when its tab closes', async () => {
+    const { controller, capture, drafts } = setup();
+    await capture(1);
+    await controller.handleTabRemoved(1);
+    expect(await drafts.get(1)).toBeNull();
   });
 });

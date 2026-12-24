@@ -4,6 +4,9 @@
   "private": true,
   "description": "Source-linked admissions requirement capture",
   "type": "module",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
   "scripts": {
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",

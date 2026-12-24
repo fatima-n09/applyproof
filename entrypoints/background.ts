@@ -30,5 +30,5 @@ export default defineBackground(() => {
     return true;
   });
 
-  browser.tabs.onRemoved.addListener((tabId) => void drafts.clear(tabId));
+  browser.tabs.onRemoved.addListener((tabId) => void controller.handleTabRemoved(tabId));
 });

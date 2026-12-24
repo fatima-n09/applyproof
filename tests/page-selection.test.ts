@@ -46,6 +46,32 @@ describe('readPageSelection', () => {
     expect(readPageSelection()).toEqual({ kind: 'editable' });
   });
 
+  it.each([
+    '<textarea>private</textarea>',
+    '<select><option>private</option></select>',
+    '<input value="private">',
+    '<form><div><textarea></textarea></div></form>',
+  ])('refuses a selection that spans a form control: %s', (field) => {
+    document.body.innerHTML = `<p id="a">before</p>${field}<p id="b">after</p>`;
+    select('#a', '#b');
+    expect(readPageSelection()).toEqual({ kind: 'editable' });
+  });
+
+  it.each(['<input type="checkbox">', '<input type="hidden" value="token">', '<button>Apply</button>'])(
+    'allows a selection that spans a non-text control: %s',
+    (control) => {
+      document.body.innerHTML = `<p id="a">before</p>${control}<p id="b">after</p>`;
+      select('#a', '#b');
+      expect(readPageSelection().kind).toBe('selection');
+    },
+  );
+
+  it('allows page text next to a form control', () => {
+    document.body.innerHTML = '<p id="a">Requirement</p><textarea>private</textarea>';
+    select('#a');
+    expect(readPageSelection()).toMatchObject({ kind: 'selection', text: 'Requirement' });
+  });
+
   it('allows page text when a button has focus', () => {
     document.body.innerHTML = '<p id="a">Requirement</p><input id="f" type="submit">';
     select('#a');

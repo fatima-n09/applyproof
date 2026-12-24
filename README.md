@@ -34,7 +34,7 @@ ApplyProof is being built to keep each requirement next to the official text you
 
 This builds the current development version. It has no releases yet.
 
-You need Node.js 22 or later, npm and Chrome.
+You need Node.js 22.13 or later (22.x), 24.x, or 26 or later, plus npm and Chrome.
 
 ```bash
 git clone https://github.com/fatima-n09/applyproof.git
