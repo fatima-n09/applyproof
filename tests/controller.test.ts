@@ -224,3 +224,107 @@ describe('session storage failures', () => {
     expect(await drafts.get(1)).toBeNull();
   });
 });
+
+describe('rapid icon clicks', () => {
+  // Each page read stays pending until the test settles it, so the finishing order is fixed.
+  function deferredSetup() {
+    const reads: { resolve(text: string): void; reject(): void }[] = [];
+    const drafts = createDraftStore(session);
+    const controller = createController({
+      drafts,
+      repository: createRepository(local),
+      newId: () => `00000000-0000-4000-8000-${String((counter += 1)).padStart(12, '0')}`,
+      now: () => new Date('2026-12-24T10:00:00.000Z'),
+      openPanel: async () => {},
+      readSelection: () =>
+        new Promise((resolve, reject) => {
+          reads.push({
+            resolve: (value) => resolve({ kind: 'selection', text: value, url: 'https://example.edu', title: 'T' }),
+            reject: () => reject(new Error('gone')),
+          });
+        }),
+    });
+    async function click(tabId: number) {
+      const count = reads.length;
+      const done = controller.handleActionClick(tabId);
+      await vi.waitFor(() => expect(reads).toHaveLength(count + 1));
+      return { done, read: reads[count]! };
+    }
+    return { controller, drafts, click };
+  }
+
+  it('keeps the newer preview when the older read finishes last', async () => {
+    const { drafts, click } = deferredSetup();
+    const older = await click(1);
+    const newer = await click(1);
+    newer.read.resolve('newer');
+    await newer.done;
+    older.read.resolve('older');
+    await older.done;
+    expect(await drafts.get(1)).toMatchObject({ evidence: { text: 'newer' } });
+  });
+
+  it('never shows the older preview when its read finishes first', async () => {
+    const { drafts, click } = deferredSetup();
+    const older = await click(1);
+    const newer = await click(1);
+    older.read.resolve('older');
+    await older.done;
+    expect(await drafts.get(1)).toBeNull();
+    newer.read.resolve('newer');
+    await newer.done;
+    expect(await drafts.get(1)).toMatchObject({ evidence: { text: 'newer' } });
+  });
+
+  it('ignores a late failure from the older read', async () => {
+    const { drafts, click } = deferredSetup();
+    const older = await click(1);
+    const newer = await click(1);
+    newer.read.resolve('newer');
+    await newer.done;
+    older.read.reject();
+    await older.done;
+    expect(await drafts.get(1)).toMatchObject({ kind: 'preview' });
+  });
+
+  it('does not replace a newer preview after an older write fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { drafts, click } = deferredSetup();
+    const older = await click(1);
+    let fail = () => {};
+    const write = vi.spyOn(session, 'set').mockImplementationOnce(
+      () => new Promise<void>((_resolve, reject) => (fail = () => reject(new Error('quota')))),
+    );
+    older.read.resolve('older');
+    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+    // The second click is queued behind the pending write, so release it before waiting.
+    const clicking = click(1);
+    fail();
+    const newer = await clicking;
+    await older.done;
+    expect(write).toHaveBeenCalledOnce(); // no error notice from the outdated request
+    newer.read.resolve('newer');
+    await newer.done;
+    expect(await drafts.get(1)).toMatchObject({ evidence: { text: 'newer' } });
+  });
+
+  it('tracks each tab separately', async () => {
+    const { drafts, click } = deferredSetup();
+    const first = await click(1);
+    const second = await click(2);
+    second.read.resolve('two');
+    first.read.resolve('one');
+    await Promise.all([first.done, second.done]);
+    expect(await drafts.get(1)).toMatchObject({ evidence: { text: 'one' } });
+    expect(await drafts.get(2)).toMatchObject({ evidence: { text: 'two' } });
+  });
+
+  it('writes nothing for a tab that closed during the read', async () => {
+    const { controller, click } = deferredSetup();
+    const pending = await click(1);
+    await controller.handleTabRemoved(1);
+    pending.read.resolve('late');
+    await pending.done;
+    expect(session.data.size).toBe(0);
+  });
+});

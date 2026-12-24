@@ -29,6 +29,10 @@ export function createController(deps: ControllerDeps) {
   const clearDraft = (tabId: number) =>
     attempt(deps.drafts.clear(tabId), 'ApplyProof could not clear a preview.');
 
+  // The newest capture request per tab. Only that request may write its result.
+  const latestCapture = new Map<number, number>();
+  let lastRequestId = 0;
+
   return {
     async handleActionClick(tabId: number): Promise<void> {
       // Must be called before any await, while the user gesture is still valid.
@@ -36,6 +40,11 @@ export function createController(deps: ControllerDeps) {
       const opened = deps.openPanel(tabId).catch(() => {
         console.warn('ApplyProof could not open the side panel.');
       });
+      const requestId = (lastRequestId += 1);
+      latestCapture.set(tabId, requestId);
+      // Checked right before each write; draft writes keep the order they are requested in.
+      const isLatest = () => latestCapture.get(tabId) === requestId;
+
       await clearDraft(tabId);
       let draft: Draft;
       try {
@@ -43,7 +52,11 @@ export function createController(deps: ControllerDeps) {
       } catch {
         draft = { kind: 'error', message: UNREADABLE_MESSAGE };
       }
-      if (!(await attempt(deps.drafts.set(tabId, draft), 'ApplyProof could not store a preview.'))) {
+      if (
+        isLatest() &&
+        !(await attempt(deps.drafts.set(tabId, draft), 'ApplyProof could not store a preview.')) &&
+        isLatest()
+      ) {
         const notice: Draft = { kind: 'error', message: NOT_STORED_MESSAGE };
         await attempt(deps.drafts.set(tabId, notice), 'ApplyProof could not store an error message.');
       }
@@ -51,6 +64,8 @@ export function createController(deps: ControllerDeps) {
     },
 
     async handleTabRemoved(tabId: number): Promise<void> {
+      // A capture still running for this tab must not write after the cleanup.
+      latestCapture.delete(tabId);
       await clearDraft(tabId);
     },
 
