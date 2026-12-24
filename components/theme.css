@@ -1,0 +1,145 @@
+/*
+ * One rule carries the design: words from a source are serif beside a teal bar,
+ * and everything the user or ApplyProof wrote is sans-serif.
+ */
+:root {
+  color-scheme: light dark;
+  --page: #faf7f2;
+  --surface: #ffffff;
+  --sunken: #f1ece3;
+  --text: #1b2a41;
+  --muted: #55607a;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --control: #857b6b;
+  --line: #e2dacd;
+  --danger: #b42318;
+  --on-danger: #ffffff;
+  /* Georgia is left out: its old-style digits make 6.0 look like 6.o. */
+  --quote: ui-serif, Cambria, 'Noto Serif', 'Times New Roman', serif;
+  font: 100%/1.5 system-ui, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--page);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131a26;
+    --surface: #1b2433;
+    --sunken: #253044;
+    --text: #ede8df;
+    --muted: #a9b1c0;
+    --accent: #5ec8bc;
+    --on-accent: #0b1b22;
+    --control: #77849a;
+    --line: #2f3b50;
+    --danger: #ff9b8f;
+    --on-danger: #2a0d09;
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; font-size: 0.9375rem; }
+h1, h2, h3, p, dl, dd, blockquote, fieldset { margin: 0; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+fieldset, legend { padding: 0; border: 0; min-width: 0; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[tabindex='-1']:focus { outline: none; }
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, input:not([type='checkbox'], [type='radio']), textarea {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--surface);
+}
+input[type='checkbox'], input[type='radio'] { width: 1.125rem; height: 1.125rem; margin: 0; flex: none; accent-color: var(--accent); }
+button { cursor: pointer; font-weight: 550; }
+button:hover:not(:disabled) { background: var(--sunken); }
+button:disabled { cursor: default; opacity: 0.55; }
+button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+button.primary:hover:not(:disabled) { background: var(--accent); text-decoration: underline; }
+button.danger { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
+button.danger:hover:not(:disabled) { background: var(--danger); text-decoration: underline; }
+button.quiet { border-color: transparent; background: none; color: var(--accent); padding-inline: 0.5rem; margin-inline-start: -0.5rem; }
+button.quiet:hover:not(:disabled) { background: var(--sunken); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.note { color: var(--muted); font-size: 0.8125rem; }
+.mark { width: 1.75rem; height: 1.75rem; flex: none; }
+.brand { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; font-weight: 650; }
+
+[role='alert'], .caution {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.caution { border-color: var(--control); font-size: 0.8125rem; }
+
+.card {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: start;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.card > * { max-width: 100%; }
+blockquote {
+  padding-inline-start: 0.875rem;
+  border-inline-start: 3px solid var(--accent);
+  font: 1.0625rem/1.55 var(--quote);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+blockquote.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.source { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+.source-title { color: var(--text); font-weight: 550; }
+.source dt { font-weight: 550; color: var(--text); }
+.source dd + dt { margin-top: 0.375rem; }
+
+.picker { width: 100%; }
+.picker summary { cursor: pointer; padding-block: 0.25rem; border-radius: 4px; overflow-wrap: anywhere; }
+.picker-label { color: var(--muted); }
+.picker fieldset { display: grid; gap: 0.125rem; margin-top: 0.375rem; padding: 0.5rem; border-radius: 6px; background: var(--sunken); max-height: 15rem; overflow: auto; }
+.picker label { display: flex; align-items: center; gap: 0.5rem; min-height: 1.875rem; overflow-wrap: anywhere; }
+.picker button { justify-self: start; margin: 0; }
+
+dialog {
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+}
+dialog::backdrop { background: rgb(11 18 30 / 55%); }
+dialog h2 { font-size: 1.125rem; margin-bottom: 0.75rem; }
+dialog .actions { justify-content: flex-end; margin-top: 1rem; }
+form { display: grid; gap: 0.25rem; }
+form > label, form legend { font-weight: 550; }
+form input:not([type='radio']), form textarea { width: 100%; }
+form textarea { resize: vertical; }
+form [aria-invalid='true'] { border-color: var(--danger); }
+form .note, .field-error { min-height: 1.25rem; font-size: 0.8125rem; margin-bottom: 0.375rem; }
+.field-error { color: var(--danger); }
+.choices { margin-bottom: 0.5rem; }
+.choices label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; margin-inline-end: 1.25rem; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

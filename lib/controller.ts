@@ -1,9 +1,21 @@
 import { toDraft, UNREADABLE_MESSAGE } from './capture';
 import type { DraftStore } from './drafts';
+import { UserError } from './errors';
 import type { Repository } from './repository';
-import { messageSchema, type Draft, type Reply } from './schema';
+import { messageSchema, type Draft, type Message, type Reply } from './schema';
 
 export const NOT_STORED_MESSAGE = 'Could not prepare the preview. Click the ApplyProof icon to try again.';
+
+const ACTIONS: Record<Message['type'], string> = {
+  save: 'save',
+  discard: 'discard',
+  delete: 'delete',
+  link: 'file the capture',
+  unlink: 'remove the capture from the opportunity',
+  createOpportunity: 'create the opportunity',
+  updateOpportunity: 'save the opportunity',
+  deleteOpportunity: 'delete the opportunity',
+};
 
 export interface ControllerDeps {
   openPanel(tabId: number): Promise<void>;
@@ -32,6 +44,51 @@ export function createController(deps: ControllerDeps) {
   // The newest capture request per tab. Only that request may write its result.
   const latestCapture = new Map<number, number>();
   let lastRequestId = 0;
+
+  async function save(message: Extract<Message, { type: 'save' }>): Promise<Reply> {
+    const draft = await deps.drafts.get(message.tabId);
+    // Save only the exact capture that was previewed.
+    if (draft?.kind !== 'preview' || draft.evidence.id !== message.evidenceId) {
+      return { ok: false, error: 'This preview is no longer current. Capture the text again.' };
+    }
+    await deps.repository.addEvidence(draft.evidence, message.opportunityIds);
+    // The record is saved, so a failed cleanup is not reported as a failed save.
+    await attempt(
+      deps.drafts.clearIfCurrent(message.tabId, message.evidenceId),
+      'ApplyProof saved the record but could not clear its preview.',
+    );
+    return { ok: true };
+  }
+
+  async function run(message: Message): Promise<Reply> {
+    switch (message.type) {
+      case 'save':
+        return save(message);
+      case 'discard':
+        await deps.drafts.clearIfCurrent(message.tabId, message.evidenceId);
+        return { ok: true };
+      case 'delete':
+        await deps.repository.removeEvidence(message.evidenceId);
+        return { ok: true };
+      case 'link':
+        await deps.repository.link(message.evidenceIds, message.opportunityId);
+        return { ok: true };
+      case 'unlink':
+        await deps.repository.unlink(message.evidenceIds, message.opportunityId);
+        return { ok: true };
+      case 'createOpportunity': {
+        const id = deps.newId();
+        await deps.repository.createOpportunity(id, message.fields, deps.now());
+        return { ok: true, id };
+      }
+      case 'updateOpportunity':
+        await deps.repository.updateOpportunity(message.opportunityId, message.expectedUpdatedAt, message.fields, deps.now());
+        return { ok: true };
+      case 'deleteOpportunity':
+        await deps.repository.removeOpportunity(message.opportunityId);
+        return { ok: true };
+    }
+  }
 
   return {
     async handleActionClick(tabId: number): Promise<void> {
@@ -72,31 +129,11 @@ export function createController(deps: ControllerDeps) {
     async handleMessage(raw: unknown): Promise<Reply> {
       const parsed = messageSchema.safeParse(raw);
       if (!parsed.success) return { ok: false, error: 'Unknown request.' };
-      const message = parsed.data;
       try {
-        if (message.type === 'delete') {
-          await deps.repository.remove(message.evidenceId);
-          return { ok: true };
-        }
-        if (message.type === 'save') {
-          const draft = await deps.drafts.get(message.tabId);
-          // Save only the exact capture that was previewed.
-          if (draft?.kind !== 'preview' || draft.evidence.id !== message.evidenceId) {
-            return { ok: false, error: 'This preview is no longer current. Capture the text again.' };
-          }
-          await deps.repository.add(draft.evidence);
-          // The record is saved, so a failed cleanup is not reported as a failed save.
-          await attempt(
-            deps.drafts.clearIfCurrent(message.tabId, message.evidenceId),
-            'ApplyProof saved the record but could not clear its preview.',
-          );
-          return { ok: true };
-        }
-        await deps.drafts.clearIfCurrent(message.tabId, message.evidenceId);
-        return { ok: true };
-      } catch {
-        const action = message.type === 'save' ? 'save' : message.type === 'delete' ? 'delete' : 'discard';
-        return { ok: false, error: `Could not ${action}. Try again.` };
+        return await run(parsed.data);
+      } catch (cause) {
+        const error = cause instanceof UserError ? cause.message : `Could not ${ACTIONS[parsed.data.type]}. Try again.`;
+        return { ok: false, error };
       }
     },
   };
