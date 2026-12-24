@@ -72,7 +72,7 @@ Keep in mind:
 
 ## Contributing
 
-Open an [issue](https://github.com/fatima-n09/applyproof/issues) first. Then fork, make one focused change on a branch, run `npm run compile`, `npm run lint`, `npm test` and `npm run build`, and open a pull request. Never include real applicant data.
+Open an [issue](https://github.com/fatima-n09/applyproof/issues) first. Then fork, make one focused change on a branch, run `npm run compile`, `npm run lint`, `npm test` and `npm run test:e2e`, and open a pull request. The last one builds the extension and tests it in Playwright's own Chromium; run `npx playwright install chromium` once first. Never include real applicant data.
 
 Report security problems as described in [SECURITY.md](SECURITY.md).
 
